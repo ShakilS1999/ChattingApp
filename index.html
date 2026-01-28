@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-time Messenger</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        
+        #chat-container { width: 100%; max-width: 450px; height: 90vh; background: white; display: flex; flex-direction: column; border-radius: 10px; shadow: 0 4px 15px rgba(0,0,0,0.1); overflow: hidden; }
+        
+        #status-bar { background: #28a745; color: white; padding: 8px; text-align: center; font-size: 0.9em; font-weight: bold; }
+        
+        #messages { flex-grow: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: #ffffff; }
+        
+        .msg-bubble { padding: 10px 15px; border-radius: 18px; max-width: 75%; position: relative; font-size: 0.95em; line-height: 1.4; }
+        .msg-left { align-self: flex-start; background: #e4e6eb; color: black; border-bottom-left-radius: 2px; }
+        .msg-right { align-self: flex-end; background: #0084ff; color: white; border-bottom-right-radius: 2px; }
+        
+        .user-name { font-weight: bold; font-size: 0.75em; display: block; margin-bottom: 3px; }
+        .msg-time { font-size: 0.65em; display: block; margin-top: 5px; text-align: right; opacity: 0.7; }
+
+        #typing-indicator { padding: 5px 20px; font-size: 0.8em; color: #65676b; font-style: italic; height: 25px; }
+
+        #form { display: flex; padding: 15px; background: #fff; border-top: 1px solid #eee; }
+        #input { flex-grow: 1; border: none; padding: 12px 18px; border-radius: 25px; background: #f0f2f5; outline: none; }
+        button { background: #0084ff; color: white; border: none; padding: 0 20px; border-radius: 25px; margin-left: 8px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="chat-container">
+    <div id="status-bar">অনলাইন: <span id="user-count">0</span></div>
+    <ul id="messages"></ul>
+    <div id="typing-indicator"></div>
+    <form id="form">
+        <input id="input" autocomplete="off" placeholder="মেসেজ লিখুন..." />
+        <button type="submit">Send</button>
+    </form>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+    const socket = io();
+    let username = prompt("আপনার নাম লিখুন:") || "Guest_" + Math.floor(Math.random() * 1000);
+
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+    const messageList = document.getElementById('messages');
+    const typingIndicator = document.getElementById('typing-indicator');
+
+    // অনলাইন ইউজার আপডেট
+    socket.on('updateUserCount', (count) => {
+        document.getElementById('user-count').innerText = count;
+    });
+
+    // মেসেজ পাঠানো
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (input.value) {
+            const chatData = {
+                user: username,
+                text: input.value,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            socket.emit('message', chatData);
+            input.value = '';
+        }
+    });
+
+    // টাইপিং ইভেন্ট পাঠানো
+    input.addEventListener('input', () => {
+        socket.emit('typing', username);
+    });
+
+    // মেসেজ রিসিভ করা
+    socket.on('message', (data) => {
+        typingIndicator.innerText = ''; // মেসেজ আসলে টাইপিং লেখা মুছে যাবে
+        const item = document.createElement('li');
+        item.className = data.user === username ? 'msg-bubble msg-right' : 'msg-bubble msg-left';
+        
+        item.innerHTML = `
+            <span class="user-name">${data.user}</span>
+            <span class="msg-text">${data.text}</span>
+            <span class="msg-time">${data.time}</span>
+        `;
+        messageList.appendChild(item);
+        messageList.scrollTop = messageList.scrollHeight;
+    });
+
+    // টাইপিং ইন্ডিকেটর দেখানো
+    let typingTimer;
+    socket.on('typing', (user) => {
+        typingIndicator.innerText = `${user} টাইপ করছে...`;
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => { typingIndicator.innerText = ''; }, 3000);
+    });
+</script>
+
+</body>
+</html>
